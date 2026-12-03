@@ -497,7 +497,6 @@ let state = 'closed', p = {v:0, g:1}, geo = {};
 const lerp = (a,b,t) => a + (b-a)*t;
 /* the plant from the La Serena logo: its drawing box, and the point the zoom grows from (deepest inside the leaf) */
 const plant = $('#plant'), PW = 31.56, PH = 28.67, PCX = 15.78, PCY = 16.6;
-function inPlant(x, y){ try { return plant.isPointInFill(new DOMPoint(x, y)); } catch(e) { const pt = $('#introSvg').createSVGPoint(); pt.x = x; pt.y = y; return plant.isPointInFill(pt); } }
 function measure(){
   const W = innerWidth, H = innerHeight;
   if (mq.matches) {
@@ -517,11 +516,8 @@ function measure(){
     heroText.style.top = (oy + 542*k) + 'px';
     document.documentElement.style.setProperty('--k', W/1440);
   }
-  /* how far the plant must grow, centred on the screen, before the whole frame sits inside it */
-  const pts = [[0,0],[W,0],[0,H],[W,H],[W/2,0],[W/2,H],[0,H/2],[W,H/2]];
-  let Z = 1;
-  while (Z < 400 && !pts.every(([x,y]) => inPlant(PCX + (x - W/2)/(geo.b*Z), PCY + (y - H/2)/(geo.b*Z)))) Z *= 1.03;
-  geo.Ze = Z * 1.04;
+  /* how far the plant must grow: until the circle inside the leaf (radius 8.8 units around the zoom point) covers the whole screen */
+  geo.Ze = Math.hypot(W/2, H/2) / (8.8 * geo.b) * 1.03;
 }
 function render(){
   /* one continuous move: the plant grows while the picture zooms with it, always covering it, and both land together on the full frame */
@@ -541,22 +537,27 @@ function render(){
   heroText.style.opacity = 1 - f; heroText.style.transform = `translateY(${-70*f}px)`;
   intro.style.visibility = t >= .999 ? 'hidden' : 'visible';
 }
+function safeRender(){ try { render(); } catch(e) {} }
 function open(fast){
   if (state !== 'closed') return;
   state = 'opening'; clearTimeout(autoT);
-  const done = () => { state = 'open'; lock(false); play(); window.ScrollTrigger && ScrollTrigger.refresh(); };
-  if (!hasGsap || reduce || fast) { p.v = 1; render(); gUi.style.opacity = 1; done(); return; }
-  gsap.to(p, {v:1, duration:2.4, ease:'none', onUpdate:render, onComplete:done});
+  let finished = false;
+  const done = () => { if (finished) return; finished = true; state = 'open'; p.v = 1; safeRender(); gUi.style.opacity = 1; lock(false); play(); window.ScrollTrigger && ScrollTrigger.refresh(); };
+  if (!hasGsap || reduce || fast) { done(); return; }
+  gsap.to(p, {v:1, duration:2.4, ease:'none', onUpdate:safeRender, onComplete:done});
+  setTimeout(done, 3000);
   gsap.to(gUi, {opacity:1, duration:1, delay:1.6, ease:'power2.out'});
 }
 function close(){
   if (state !== 'open') return;
   /* the day keeps playing inside the quatrefoil; reopening lands where the film is */
   state = 'closing'; lock(true);
-  const done = () => { state = 'closed'; };
-  if (!hasGsap || reduce) { p.v = 0; render(); gUi.style.opacity = 0; done(); return; }
+  let finished = false;
+  const done = () => { if (finished) return; finished = true; state = 'closed'; p.v = 0; safeRender(); };
+  if (!hasGsap || reduce) { gUi.style.opacity = 0; done(); return; }
   gsap.to(gUi, {opacity:0, duration:.5, ease:'power2.out'});
-  gsap.to(p, {v:0, duration:1.7, ease:'none', onUpdate:render, onComplete:done});
+  gsap.to(p, {v:0, duration:1.7, ease:'none', onUpdate:safeRender, onComplete:done});
+  setTimeout(done, 2300);
 }
 measure(); render(); lock(true);
 if (hasGsap && !reduce) {
@@ -564,7 +565,7 @@ if (hasGsap && !reduce) {
   gsap.from(heroText.children, {opacity:0, y:14, duration:1.2, ease:'power2.out', stagger:.15, delay:.5});
   gsap.from(stage, {opacity:0, duration:1.4, ease:'power2.out', clearProps:'opacity'});
   /* as in the motion, the quatrefoil grows into place before it opens */
-  gsap.fromTo(p, {g:.62}, {g:1, duration:2, delay:.2, ease:'power2.inOut', onUpdate:render});
+  gsap.fromTo(p, {g:.62}, {g:1, duration:2, delay:.2, ease:'power2.inOut', onUpdate:safeRender});
 }
 /* no automatic opening: the visitor reads the proposition, then opens the plant by scrolling or clicking */
 setTimeout(() => { reduce ? open(true) : play(); }, 0);
@@ -572,6 +573,7 @@ setTimeout(() => { reduce ? open(true) : play(); }, 0);
 let acc = 0, topSince = 0;
 addEventListener('wheel', e => {
   if (panel.classList.contains('open')) return;
+  if (state === 'open' && !jumping && lenis && lenis.isStopped) lock(false);
   if (state === 'closed') { if (e.deltaY > 0) { acc += e.deltaY; if (acc > 30) { acc = 0; open(); } } return; }
   if (state !== 'open' || jumping) return;
   if (scrollY() <= 2) {

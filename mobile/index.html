@@ -1,4 +1,4 @@
-<title>La Chiave Mobile</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>La Chiave Mobile</title>
 <style>
 :root{--bg:#e9e4dc;--ink:#081511;--muted:#5d655f;--bezel:#111;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1512;--ink:#f3eded;--muted:#9aa39e;--bezel:#000}}
@@ -13,7 +13,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 @media (max-width:500px){.wrap{padding:0;gap:0}.phone{width:100%;height:100vh;max-height:none;aspect-ratio:auto;padding:0;border-radius:0;box-shadow:none}.phone iframe{border-radius:0}.bar{display:none}}
 </style>
 <div class="wrap">
-  <div class="phone"><iframe id="app" src="app.html" title="La Chiave, mobile prototype" allow="autoplay"></iframe></div>
+  <div class="phone"><iframe id="app" src="../index.html" title="La Chiave, mobile prototype" allow="autoplay"></iframe></div>
   <div class="bar"><span>Mobile prototype, 390 px · scroll inside the phone</span><button type="button" id="replay">Replay</button></div>
 </div>
-<script>document.getElementById('replay').onclick=()=>{const f=document.getElementById('app');f.src='app.html?'+Date.now();};</script>
+<script>document.getElementById('replay').onclick=()=>{const f=document.getElementById('app');f.src='../index.html?'+Date.now();};</script>

@@ -30,12 +30,13 @@ a{color:inherit}
 /* intro overlay */
 .intro{position:fixed;inset:0;z-index:40;cursor:pointer}
 .intro svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.hero-text{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:13px;text-align:center;pointer-events:none}
+/* anchored to the bottom: the space under the key equals the space above the logo (39px, 28px on mobile) */
+.hero-text{position:absolute;left:0;right:0;bottom:39px;display:flex;flex-direction:column;align-items:center;gap:13px;text-align:center;pointer-events:none}
 .hero-text .eyebrow{font-size:13px;letter-spacing:1.04px;color:var(--blush)}
 .hero-text h1{margin:0;width:min(569px,calc(100% - 48px));font-weight:400;font-size:30px;line-height:1.04;color:var(--white)}
 .hero-p span{display:block;text-wrap:balance}
 .hero-text .scroll-cue{display:block;position:static;width:41px;height:17px;margin-top:14px;color:var(--blush);animation:cue 2.4s ease-in-out infinite}
-@keyframes cue{0%,100%{opacity:.55;transform:translateY(0)}50%{opacity:1;transform:translateY(4px)}}
+@keyframes cue{0%,100%{opacity:.55;transform:translateY(-4px)}50%{opacity:1;transform:translateY(0)}}
 
 /* header */
 .site-header{position:fixed;left:0;right:0;top:0;z-index:50;height:126px;display:flex;align-items:flex-start;justify-content:center;padding:40px 80px 0;color:var(--white);pointer-events:none}
@@ -201,7 +202,7 @@ a{color:inherit}
   .hero-text .btn-member-m{display:inline-flex;align-items:center;height:46px;margin-top:18px;padding:0 22px;background:none;border:1px solid var(--white);color:var(--white);font-size:12px;letter-spacing:.96px;cursor:pointer;pointer-events:auto}
   .site-header{padding-top:28px}
   .logo{width:min(240px,62vw);height:auto;aspect-ratio:345/88;margin-top:0}
-  .hero-text{padding:0 24px}
+  .hero-text{padding:0 24px;bottom:28px}
   .hero-text{gap:16px}
   .hero-text .eyebrow{font-size:12px;letter-spacing:.96px}
   .hero-text h1{font-size:21px;line-height:1.15;width:100%}
@@ -505,7 +506,7 @@ document.addEventListener('visibilitychange', () => play());
 
 /* ---------- intro: the quatrefoil opens by itself ---------- */
 const intro = $('#intro'), stage = $('#gStage'), heroText = $('#heroText'), header = $('#header'), gUi = $('#gUi');
-const holeG = $('#holeG');
+const holeG = $('#holeG'), heroCue = $('.scroll-cue', heroText);
 let state = 'closed', p = {v:0, g:1}, geo = {};
 const lerp = (a,b,t) => a + (b-a)*t;
 /* the plant from the La Serena logo: its drawing box, and the point the zoom grows from (deepest inside the leaf) */
@@ -513,26 +514,18 @@ const lerp = (a,b,t) => a + (b-a)*t;
    the circle around it that must cover the screen, its place in the 1440 x 810 Figma frame and its share of a phone screen */
 const PW = 31.56, PH = 28.67, PCX = 15.78, PCY = 16.6, M = {r:8.8, box:[722.4, 371, 270.8, 246], mw:.58, mh:.28, tall:false};
 function measure(){
-  const W = innerWidth, H = innerHeight;
-  if (mq.matches) {
-    /* mobile: the plant in the upper half, the proposition beneath it */
-    /* the plant and the text beneath it form one block, centred in the screen (never under the logo) */
-    const b = Math.min(W*M.mw, H*M.mh)/(M.tall ? PH : PW), bw = PW*b, th = heroText.offsetHeight || 200;
-    const top = Math.max(112, (H - (PH*b + 26 + th))/2), cy0 = top + PH*b/2 + (PCY - PH/2)*b, cx0 = W/2 + (PCX - PW/2)*b;
-    geo = {W, H, b, cx0, cy0, cx1: W/2, cy1: H/2, s0: Math.min(1, Math.max(bw*1.12/W, PH*b*1.08/H))};
-    heroText.style.top = (cy0 - (PCY - PH/2)*b + PH*b/2 + 26) + 'px';
+  const W = innerWidth, H = innerHeight, m = mq.matches, k = Math.min(W/1440, H/810);
+  /* the proposition sits at the bottom of the screen (CSS); the opening is centred in the space left between the logo and the text */
+  const y0 = header.offsetHeight, y1 = heroText.offsetTop, room = Math.max(60, y1 - y0 - 40);
+  const b = Math.min(m ? Math.min(W*M.mw, H*M.mh)/(M.tall ? PH : PW) : M.box[2]*k/PW, room/PH), bw = PW*b, bh = PH*b;
+  const cx = m ? W/2 : W/2 + (M.box[0] - 720)*k, cy = (y0 + y1)/2;
+  geo = {W, H, SH: stage.offsetHeight || H, b, cx0: cx + (PCX - PW/2)*b, cy0: cy + (PCY - PH/2)*b, cx1: W/2, cy1: H/2,
+    s0: m ? Math.min(1, Math.max(bw*1.12/W, bh*1.08/H)) : Math.max(bw*1.25/W, bh*1.02/H)};
+  if (m) {
     TW = Math.floor((Math.min(W, 420) - 32 - 6)/4); TW = Math.min(TW, 76); CELL = TW + 2;
     document.documentElement.style.setProperty('--tw', TW + 'px');
-    document.documentElement.style.setProperty('--k', W/1440);
-  } else {
-    CELL = 88; TW = 86;
-    const k = Math.min(W/1440, H/810), ox = (W - 1440*k)/2, oy = (H - 810*k)/2, b = M.box[2]*k/PW;
-    /* as in Figma: the plant is 271 x 246, centred at 722 x 371 in the 1440 x 810 frame */
-    geo = {W, H, b, cx0: ox + M.box[0]*k + (PCX - PW/2)*b, cy0: oy + M.box[1]*k + (PCY - PH/2)*b, cx1: W/2, cy1: H/2,
-      s0: Math.max(M.box[2]*1.25*k/W, M.box[3]*1.02*k/H)};
-    heroText.style.top = (oy + 579*k) + 'px';
-    document.documentElement.style.setProperty('--k', W/1440);
-  }
+  } else { CELL = 88; TW = 86; }
+  document.documentElement.style.setProperty('--k', W/1440);
   /* how far the plant must grow: until the circle inside the leaf (radius 8.8 units around the zoom point) covers the whole screen */
   geo.Ze = Math.hypot(W/2, H/2) / (M.r * geo.b) * 1.03;
 }
@@ -546,12 +539,13 @@ function render(){
   const bx0 = Math.max(0, cx - PCX*sc), bx1 = Math.min(g.W, cx + (PW - PCX)*sc), by0 = Math.max(0, cy - PCY*sc), by1 = Math.min(g.H, cy + (PH - PCY)*sc);
   const need = Math.max(2*Math.max(cx-bx0, bx1-cx)/g.W, 2*Math.max(cy-by0, by1-cy)/g.H) * 1.02;
   const TEND = 1.25, T = Math.max(need, TEND - (TEND - g.s0)*Math.pow(1-v, 2));
-  const tx = (cx - g.W/2)*(1-v), ty = (cy - g.H/2)*(1-v);
+  const tx = (cx - g.W/2)*(1-v), ty = (cy - g.SH/2)*(1-v);
   stage.style.transform = `translate(${tx}px,${ty}px) scale(${Math.min(1, T)})`;
   /* past full frame, the current film carries the last part of the zoom, then hands over at the next moment */
   const cm = slides[cur].firstElementChild; if (cm) cm.style.transform = T > 1 ? `scale(${T})` : '';
-  const f = Math.min(1, t/0.45);
-  heroText.style.opacity = 1 - f; heroText.style.transform = `translateY(${-70*f}px)`;
+  /* the text and the small key fade out in place, without moving */
+  const f = Math.min(1, t/0.3);
+  heroText.style.opacity = 1 - f; heroCue.style.animationPlayState = t > 0 ? 'paused' : '';
   intro.style.visibility = t >= .999 ? 'hidden' : 'visible';
 }
 function safeRender(){ try { render(); } catch(e) {} }
